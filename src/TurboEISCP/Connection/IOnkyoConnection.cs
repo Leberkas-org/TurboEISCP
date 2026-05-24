@@ -9,7 +9,7 @@ public interface IOnkyoConnection : IAsyncDisposable
 {
     OnkyoEndpoint Endpoint { get; }
 
-    Sink<IOnkyoCommand, NotUsed> Commands { get; }
+    void Send(IOnkyoCommand command);
 
     Source<IOnkyoEvent, NotUsed> Events { get; }
 }

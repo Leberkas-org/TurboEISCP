@@ -4,9 +4,12 @@
 <div class="container mt-4" style="max-width: 500px;">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h3 class="mb-0">@Receiver.ConnectedModel</h3>
-        <span class="badge @(Receiver.IsPoweredOn ? "bg-success" : "bg-secondary")">
-            @(Receiver.IsPoweredOn ? "ON" : "STANDBY")
-        </span>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge @(Receiver.IsPoweredOn ? "bg-success" : "bg-secondary")">
+                @(Receiver.IsPoweredOn ? "ON" : "STANDBY")
+            </span>
+            <button class="btn btn-outline-secondary btn-sm" @onclick="Disconnect">Disconnect</button>
+        </div>
     </div>
 
     <!-- Power -->
@@ -26,45 +29,60 @@
         </div>
     </div>
 
-    <!-- Volume -->
-    <div class="card mb-3">
-        <div class="card-body">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <h5 class="card-title mb-0">Volume</h5>
-                <div class="d-flex align-items-center gap-2">
-                    <span class="badge bg-primary fs-6">@Receiver.Volume</span>
-                    <button class="btn btn-sm @(Receiver.IsMuted ? "btn-warning" : "btn-outline-warning")"
-                            @onclick="() => Receiver.SetMute(!Receiver.IsMuted)">
-                        @(Receiver.IsMuted ? "Unmute" : "Mute")
-                    </button>
+    @if (Receiver.IsPoweredOn)
+    {
+        <!-- Volume -->
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5 class="card-title mb-0">Volume</h5>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-primary fs-6">@Receiver.Volume</span>
+                        <button class="btn btn-sm @(Receiver.IsMuted ? "btn-warning" : "btn-outline-warning")"
+                                @onclick="() => Receiver.SetMute(!Receiver.IsMuted)">
+                            @(Receiver.IsMuted ? "Unmute" : "Mute")
+                        </button>
+                    </div>
+                </div>
+                <input type="range" class="form-range" min="0" max="80" step="1"
+                       value="@Receiver.Volume"
+                       @oninput="OnVolumeChange"
+                       disabled="@Receiver.IsMuted" />
+                <div class="d-flex justify-content-between">
+                    <small class="text-muted">0</small>
+                    <small class="text-muted">80</small>
                 </div>
             </div>
-            <input type="range" class="form-range" min="0" max="80" step="1"
-                   value="@Receiver.Volume"
-                   @oninput="OnVolumeChange"
-                   disabled="@Receiver.IsMuted" />
-            <div class="d-flex justify-content-between">
-                <small class="text-muted">0</small>
-                <small class="text-muted">80</small>
-            </div>
         </div>
-    </div>
 
-    <!-- Input Selector -->
-    <div class="card mb-3">
-        <div class="card-body">
-            <h5 class="card-title">Input</h5>
-            <div class="d-grid gap-2">
-                @foreach (var input in Inputs)
-                {
-                    <button class="btn @(Receiver.Input == input.Code ? "btn-primary" : "btn-outline-primary")"
-                            @onclick="() => Receiver.SetInput(input.Code)">
-                        @input.Label
-                    </button>
-                }
+        <!-- Input Selector -->
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5 class="card-title mb-0">Input</h5>
+                    @if (!string.IsNullOrEmpty(Receiver.Input))
+                    {
+                        <small class="text-muted">Current: @Receiver.Input</small>
+                    }
+                </div>
+                <div class="d-grid gap-2">
+                    @foreach (var input in Inputs)
+                    {
+                        <button class="btn @(Receiver.Input == input.Code ? "btn-primary" : "btn-outline-primary")"
+                                @onclick="() => Receiver.SetInput(input.Code)">
+                            @input.Label
+                        </button>
+                    }
+                </div>
             </div>
         </div>
-    </div>
+    }
+    else
+    {
+        <div class="alert alert-secondary mt-3">
+            Power on the receiver to access volume and input controls.
+        </div>
+    }
 </div>
 
 @code {
@@ -87,6 +105,11 @@
     protected override void OnInitialized()
     {
         Receiver.StateChanged += OnStateChanged;
+    }
+
+    private async Task Disconnect()
+    {
+        await Receiver.DisconnectAsync();
     }
 
     private void OnVolumeChange(ChangeEventArgs e)

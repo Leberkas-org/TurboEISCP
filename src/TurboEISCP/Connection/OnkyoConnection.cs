@@ -11,33 +11,29 @@ namespace TurboEISCP.Connection;
 
 internal sealed class OnkyoConnection : IOnkyoConnection
 {
-    private readonly UniqueKillSwitch _killSwitch;
+    private readonly IActorRef _streamOwner;
 
     public OnkyoEndpoint Endpoint { get; }
-    public Sink<IOnkyoCommand, NotUsed> Commands { get; }
     public Source<IOnkyoEvent, NotUsed> Events { get; }
 
     private OnkyoConnection(
         OnkyoEndpoint endpoint,
-        Sink<IOnkyoCommand, NotUsed> commands,
-        Source<IOnkyoEvent, NotUsed> events,
-        UniqueKillSwitch killSwitch)
+        IActorRef streamOwner,
+        Source<IOnkyoEvent, NotUsed> events)
     {
         Endpoint = endpoint;
-        Commands = commands;
+        _streamOwner = streamOwner;
         Events = events;
-        _killSwitch = killSwitch;
     }
 
-    public ValueTask DisposeAsync()
+    public void Send(IOnkyoCommand command) => _streamOwner.Tell(command);
+
+    public async ValueTask DisposeAsync()
     {
-        _killSwitch.Shutdown();
-        return ValueTask.CompletedTask;
+        await _streamOwner.GracefulStop(TimeSpan.FromSeconds(5));
     }
 
-    internal static IOnkyoConnection Create(
-        ActorSystem system,
-        OnkyoEndpoint endpoint)
+    internal static IOnkyoConnection Create(ActorSystem system, OnkyoEndpoint endpoint)
     {
         var materializer = system.Materializer();
         var terminatorTcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -57,18 +53,15 @@ internal sealed class OnkyoConnection : IOnkyoConnection
         var codec = BidiFlow.FromFlowsMat(outbound, inbound, Keep.None);
         var protocolFlow = codec.Join(tcpFlow);
 
-        // MergeHub → KillSwitch → protocol → BroadcastHub
-        // Keep.Both nests: outer = (left, right), left = (mergeHub, killSwitch)
-        var mat = MergeHub.Source<IOnkyoCommand>(perProducerBufferSize: 16)
-            .ViaMaterialized(KillSwitches.Single<IOnkyoCommand>(), Keep.Both)
+        var (queue, eventSource) = Source.Queue<IOnkyoCommand>(64, OverflowStrategy.DropHead)
             .Via(protocolFlow)
             .ToMaterialized(BroadcastHub.Sink<IOnkyoEvent>(bufferSize: 256), Keep.Both)
             .Run(materializer);
 
-        var commandSink = mat.Item1.Item1;
-        var killSwitch = mat.Item1.Item2;
-        var eventSource = mat.Item2;
+        var streamOwner = system.ActorOf(
+            StreamOwnerActor.Props(queue),
+            $"eiscp-{endpoint.Address}-{endpoint.Port}");
 
-        return new OnkyoConnection(endpoint, commandSink, eventSource, killSwitch);
+        return new OnkyoConnection(endpoint, streamOwner, eventSource);
     }
 }

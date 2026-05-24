@@ -49,15 +49,16 @@ public sealed class ReceiverStateService : IAsyncDisposable
     {
         if (_connection is null) return;
 
-        var materializer = _system.Materializer();
-
         _connection.Events
             .RunForeach(evt =>
             {
                 switch (evt)
                 {
                     case { Code: "PWR" }:
+                        var wasOff = !IsPoweredOn;
                         IsPoweredOn = evt.Parameter == "01";
+                        if (wasOff && IsPoweredOn)
+                            SendInitialQueries();
                         break;
                     case { Code: "MVL" } when int.TryParse(evt.Parameter,
                         System.Globalization.NumberStyles.HexNumber,
@@ -73,36 +74,41 @@ public sealed class ReceiverStateService : IAsyncDisposable
                 }
 
                 StateChanged?.Invoke();
-            }, materializer);
+            }, _system.Materializer());
     }
 
     private void SendInitialQueries()
     {
-        SendCommand(new RawOnkyoCommand("PWR", "QSTN"));
-        SendCommand(new RawOnkyoCommand("MVL", "QSTN"));
-        SendCommand(new RawOnkyoCommand("AMT", "QSTN"));
-        SendCommand(new RawOnkyoCommand("SLI", "QSTN"));
+        _connection?.Send(new RawOnkyoCommand("PWR", "QSTN"));
+        _connection?.Send(new RawOnkyoCommand("MVL", "QSTN"));
+        _connection?.Send(new RawOnkyoCommand("AMT", "QSTN"));
+        _connection?.Send(new RawOnkyoCommand("SLI", "QSTN"));
     }
 
     public void SetPower(bool on) =>
-        SendCommand(new RawOnkyoCommand("PWR", on ? "01" : "00"));
+        _connection?.Send(new RawOnkyoCommand("PWR", on ? "01" : "00"));
 
     public void SetVolume(int level) =>
-        SendCommand(new RawOnkyoCommand("MVL", level.ToString("X2")));
+        _connection?.Send(new RawOnkyoCommand("MVL", level.ToString("X2")));
 
     public void SetMute(bool muted) =>
-        SendCommand(new RawOnkyoCommand("AMT", muted ? "01" : "00"));
+        _connection?.Send(new RawOnkyoCommand("AMT", muted ? "01" : "00"));
 
     public void SetInput(string inputCode) =>
-        SendCommand(new RawOnkyoCommand("SLI", inputCode));
+        _connection?.Send(new RawOnkyoCommand("SLI", inputCode));
 
-    private void SendCommand(IOnkyoCommand command)
+    public async Task DisconnectAsync()
     {
-        if (_connection is null) return;
+        if (_connection is not null)
+            await _connection.DisposeAsync();
 
-        var materializer = _system.Materializer();
-        Source.Single(command)
-            .RunWith(_connection.Commands, materializer);
+        _connection = null;
+        ConnectedModel = null;
+        IsPoweredOn = false;
+        Volume = 0;
+        IsMuted = false;
+        Input = "";
+        StateChanged?.Invoke();
     }
 
     public async ValueTask DisposeAsync()
