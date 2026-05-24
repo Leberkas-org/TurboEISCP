@@ -1,0 +1,24 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+
+## Generated artifacts (fetched YAML + generated C#)
+**/obj/generated/
+**/obj/eiscp-commands.yaml
+
+## IDE
+.idea/
+*.swp
+*~
+
+## OS
+Thumbs.db
+.DS_Store
+
+## Tmp
+tmp/
