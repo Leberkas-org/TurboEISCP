@@ -1,37 +1,47 @@
+using System.Threading.Channels;
+using Akka;
 using Akka.Actor;
+using Akka.IO;
 using Akka.Streams;
 using Akka.Streams.Dsl;
 using TurboEISCP.Commands;
+using TurboEISCP.Events;
+using TurboEISCP.Framing;
 
 namespace TurboEISCP.Connection;
 
 internal sealed class StreamOwnerActor : ReceiveActor
 {
-    private readonly ISourceQueueWithComplete<IOnkyoCommand> _queue;
+    public static Props Props(
+        OnkyoEndpoint endpoint,
+        ChannelReader<IOnkyoCommand> commandReader,
+        ChannelWriter<IOnkyoEvent> eventWriter) =>
+        Akka.Actor.Props.Create(() => new StreamOwnerActor(endpoint, commandReader, eventWriter));
 
-    public static Props Props(ISourceQueueWithComplete<IOnkyoCommand> queue) =>
-        Akka.Actor.Props.Create(() => new StreamOwnerActor(queue));
-
-    private StreamOwnerActor(ISourceQueueWithComplete<IOnkyoCommand> queue)
+    private StreamOwnerActor(
+        OnkyoEndpoint endpoint,
+        ChannelReader<IOnkyoCommand> commandReader,
+        ChannelWriter<IOnkyoEvent> eventWriter)
     {
-        _queue = queue;
+        var terminatorTcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        Receive<IOnkyoCommand>(cmd => _queue.OfferAsync(cmd));
-        Receive<StreamCompleted>(_ => Context.Stop(Self));
+        var decoder = EiscpDecoder.Create(terminatorTcs);
+        var encoder = EiscpEncoder.Create(endpoint.TerminatorOverride, terminatorTcs);
+
+        var tcpFlow = Context.System.TcpStream().OutgoingConnection(
+            endpoint.Address.ToString(), endpoint.Port);
+
+        var outbound = Flow.Create<IOnkyoCommand>()
+            .Select(cmd => new OnkyoMessage(cmd.Code, cmd.Parameter))
+            .Via(encoder);
+
+        var inbound = decoder.Select(OnkyoEventParser.Parse);
+
+        var codec = BidiFlow.FromFlowsMat(outbound, inbound, Keep.None);
+        var protocolFlow = codec.Join(tcpFlow);
+
+        ChannelSource.FromReader(commandReader)
+            .Via(protocolFlow)
+            .RunWith(ChannelSink.FromWriter<IOnkyoEvent>(eventWriter, isOwner: true), Context.Materializer());
     }
-
-    protected override void PreStart()
-    {
-        var self = Self;
-        _queue.WatchCompletionAsync()
-            .ContinueWith(_ => new StreamCompleted())
-            .PipeTo(self);
-    }
-
-    protected override void PostStop()
-    {
-        _queue.Complete();
-    }
-
-    private sealed record StreamCompleted;
 }

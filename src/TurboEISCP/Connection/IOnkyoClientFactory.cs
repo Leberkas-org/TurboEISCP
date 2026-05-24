@@ -6,7 +6,5 @@ public interface IOnkyoClientFactory
         TimeSpan timeout,
         CancellationToken ct = default);
 
-    Task<IOnkyoConnection> ConnectAsync(
-        OnkyoEndpoint endpoint,
-        CancellationToken ct = default);
+    IOnkyoConnection Connect(OnkyoEndpoint endpoint);
 }

@@ -1,5 +1,4 @@
-using Akka;
-using Akka.Streams.Dsl;
+using System.Threading.Channels;
 using TurboEISCP.Commands;
 using TurboEISCP.Events;
 
@@ -9,7 +8,7 @@ public interface IOnkyoConnection : IAsyncDisposable
 {
     OnkyoEndpoint Endpoint { get; }
 
-    void Send(IOnkyoCommand command);
+    ChannelWriter<IOnkyoCommand> Commands { get; }
 
-    Source<IOnkyoEvent, NotUsed> Events { get; }
+    ChannelReader<IOnkyoEvent> Events { get; }
 }

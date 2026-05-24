@@ -1,5 +1,8 @@
+using System.Threading.Channels;
 using Akka.Actor;
+using TurboEISCP.Commands;
 using TurboEISCP.Discovery;
+using TurboEISCP.Events;
 
 namespace TurboEISCP.Connection;
 
@@ -12,18 +15,22 @@ public sealed class OnkyoClientFactory : IOnkyoClientFactory
         _system = system;
     }
 
-    public async Task<IReadOnlyList<OnkyoEndpoint>> DiscoverAsync(
+    public Task<IReadOnlyList<OnkyoEndpoint>> DiscoverAsync(
         TimeSpan timeout,
         CancellationToken ct = default)
     {
-        return await EiscpDiscovery.DiscoverAsync(timeout, ct);
+        return EiscpDiscovery.DiscoverAsync(timeout, ct);
     }
 
-    public Task<IOnkyoConnection> ConnectAsync(
-        OnkyoEndpoint endpoint,
-        CancellationToken ct = default)
+    public IOnkyoConnection Connect(OnkyoEndpoint endpoint)
     {
-        var connection = OnkyoConnection.Create(_system, endpoint);
-        return Task.FromResult(connection);
+        var commandChannel = Channel.CreateBounded<IOnkyoCommand>(64);
+        var eventChannel = Channel.CreateBounded<IOnkyoEvent>(256);
+
+        var streamOwner = _system.ActorOf(
+            StreamOwnerActor.Props(endpoint, commandChannel.Reader, eventChannel.Writer),
+            $"eiscp-{endpoint.Address}-{endpoint.Port}");
+
+        return new OnkyoConnection(endpoint, streamOwner, commandChannel, eventChannel.Reader);
     }
 }

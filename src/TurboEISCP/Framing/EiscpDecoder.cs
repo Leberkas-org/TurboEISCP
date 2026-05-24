@@ -19,12 +19,11 @@ internal static class EiscpDecoder
                 computeFrameSize: (_, dataSize) => dataSize + EiscpFrame.HeaderSize)
             .Select(frame =>
             {
-                if (firstFrame && terminatorDetected is not null)
-                {
-                    firstFrame = false;
-                    var detected = EiscpFrame.DetectTerminator(frame);
-                    terminatorDetected.TrySetResult(detected);
-                }
+                if (!firstFrame || terminatorDetected is null) return EiscpFrame.Decode(frame);
+                
+                firstFrame = false;
+                var detected = EiscpFrame.DetectTerminator(frame);
+                terminatorDetected.TrySetResult(detected);
 
                 return EiscpFrame.Decode(frame);
             });
