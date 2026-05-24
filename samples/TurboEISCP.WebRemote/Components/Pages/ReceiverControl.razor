@@ -1,0 +1,107 @@
+@inject ReceiverStateService Receiver
+@implements IDisposable
+
+<div class="container mt-4" style="max-width: 500px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="mb-0">@Receiver.ConnectedModel</h3>
+        <span class="badge @(Receiver.IsPoweredOn ? "bg-success" : "bg-secondary")">
+            @(Receiver.IsPoweredOn ? "ON" : "STANDBY")
+        </span>
+    </div>
+
+    <!-- Power -->
+    <div class="card mb-3">
+        <div class="card-body d-flex justify-content-between align-items-center">
+            <h5 class="card-title mb-0">Power</h5>
+            <div class="btn-group">
+                <button class="btn @(Receiver.IsPoweredOn ? "btn-success" : "btn-outline-success")"
+                        @onclick="() => Receiver.SetPower(true)">
+                    On
+                </button>
+                <button class="btn @(!Receiver.IsPoweredOn ? "btn-danger" : "btn-outline-danger")"
+                        @onclick="() => Receiver.SetPower(false)">
+                    Off
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Volume -->
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h5 class="card-title mb-0">Volume</h5>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-primary fs-6">@Receiver.Volume</span>
+                    <button class="btn btn-sm @(Receiver.IsMuted ? "btn-warning" : "btn-outline-warning")"
+                            @onclick="() => Receiver.SetMute(!Receiver.IsMuted)">
+                        @(Receiver.IsMuted ? "Unmute" : "Mute")
+                    </button>
+                </div>
+            </div>
+            <input type="range" class="form-range" min="0" max="80" step="1"
+                   value="@Receiver.Volume"
+                   @oninput="OnVolumeChange"
+                   disabled="@Receiver.IsMuted" />
+            <div class="d-flex justify-content-between">
+                <small class="text-muted">0</small>
+                <small class="text-muted">80</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Input Selector -->
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5 class="card-title">Input</h5>
+            <div class="d-grid gap-2">
+                @foreach (var input in Inputs)
+                {
+                    <button class="btn @(Receiver.Input == input.Code ? "btn-primary" : "btn-outline-primary")"
+                            @onclick="() => Receiver.SetInput(input.Code)">
+                        @input.Label
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private record InputOption(string Code, string Label);
+
+    private static readonly InputOption[] Inputs =
+    [
+        new("01", "CBL / SAT"),
+        new("02", "GAME"),
+        new("10", "BD / DVD"),
+        new("12", "TV"),
+        new("11", "STRM BOX"),
+        new("22", "PHONO"),
+        new("24", "CD"),
+        new("29", "USB"),
+        new("2B", "Network"),
+        new("2E", "Bluetooth"),
+    ];
+
+    protected override void OnInitialized()
+    {
+        Receiver.StateChanged += OnStateChanged;
+    }
+
+    private void OnVolumeChange(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var vol))
+            Receiver.SetVolume(vol);
+    }
+
+    private void OnStateChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Receiver.StateChanged -= OnStateChanged;
+    }
+}

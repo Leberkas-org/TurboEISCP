@@ -3,6 +3,9 @@
     <Project Path="src/TurboEISCP/TurboEISCP.csproj" />
     <Project Path="src/TurboEISCP.Generator/TurboEISCP.Generator.csproj" />
   </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/TurboEISCP.WebRemote/TurboEISCP.WebRemote.csproj" />
+  </Folder>
   <Folder Name="/test/">
     <Project Path="test/TurboEISCP.Tests/TurboEISCP.Tests.csproj" />
     <Project Path="test/TurboEISCP.Generator.Tests/TurboEISCP.Generator.Tests.csproj" />

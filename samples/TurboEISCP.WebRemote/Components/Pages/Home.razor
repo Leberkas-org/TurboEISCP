@@ -1,0 +1,153 @@
+@page "/"
+@using System.Net
+@using TurboEISCP.Connection
+@inject ReceiverStateService Receiver
+@implements IDisposable
+@rendermode InteractiveServer
+
+<PageTitle>TurboEISCP Remote</PageTitle>
+
+@if (!Receiver.IsConnected)
+{
+    <div class="container mt-4" style="max-width: 500px;">
+        <h3>Connect to Receiver</h3>
+
+        @if (_discovering)
+        {
+            <div class="d-flex align-items-center gap-2 my-3">
+                <div class="spinner-border spinner-border-sm" role="status"></div>
+                <span>Discovering receivers on the network...</span>
+            </div>
+        }
+        else if (_endpoints.Count > 0)
+        {
+            <div class="list-group my-3">
+                @foreach (var ep in _endpoints)
+                {
+                    <button class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                            @onclick="() => Connect(ep)"
+                            disabled="@_connecting">
+                        <div>
+                            <strong>@(ep.Model ?? "Unknown")</strong>
+                            <br /><small class="text-muted">@ep.Address:@ep.Port</small>
+                        </div>
+                        @if (_connecting && _connectingEndpoint == ep)
+                        {
+                            <div class="spinner-border spinner-border-sm" role="status"></div>
+                        }
+                    </button>
+                }
+            </div>
+        }
+        else if (_discoveryDone)
+        {
+            <div class="alert alert-info my-3">No receivers found on the network.</div>
+        }
+
+        <hr />
+        <h5>Manual Connection</h5>
+        <div class="input-group mb-3">
+            <input type="text" class="form-control" placeholder="IP Address (e.g. 192.168.1.50)"
+                   @bind="_manualIp" @bind:event="oninput" />
+            <button class="btn btn-primary" @onclick="ConnectManual" disabled="@(_connecting || string.IsNullOrWhiteSpace(_manualIp))">
+                Connect
+            </button>
+        </div>
+
+        @if (_error is not null)
+        {
+            <div class="alert alert-danger">@_error</div>
+        }
+
+        @if (!_discovering)
+        {
+            <button class="btn btn-outline-secondary btn-sm" @onclick="Discover">Re-scan Network</button>
+        }
+    </div>
+}
+else
+{
+    <ReceiverControl />
+}
+
+@code {
+    private List<OnkyoEndpoint> _endpoints = [];
+    private bool _discovering;
+    private bool _discoveryDone;
+    private bool _connecting;
+    private OnkyoEndpoint? _connectingEndpoint;
+    private string _manualIp = "";
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Receiver.StateChanged += OnStateChanged;
+        await Discover();
+    }
+
+    private async Task Discover()
+    {
+        _discovering = true;
+        _error = null;
+        StateHasChanged();
+
+        try
+        {
+            var found = await Receiver.DiscoverAsync();
+            _endpoints = found.ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = $"Discovery failed: {ex.Message}";
+        }
+        finally
+        {
+            _discovering = false;
+            _discoveryDone = true;
+            StateHasChanged();
+        }
+    }
+
+    private async Task Connect(OnkyoEndpoint endpoint)
+    {
+        _connecting = true;
+        _connectingEndpoint = endpoint;
+        _error = null;
+        StateHasChanged();
+
+        try
+        {
+            await Receiver.ConnectAsync(endpoint);
+        }
+        catch (Exception ex)
+        {
+            _error = $"Connection failed: {ex.Message}";
+        }
+        finally
+        {
+            _connecting = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ConnectManual()
+    {
+        if (!IPAddress.TryParse(_manualIp.Trim(), out var ip))
+        {
+            _error = "Invalid IP address.";
+            return;
+        }
+
+        await Connect(new OnkyoEndpoint(ip));
+    }
+
+    private void OnStateChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Receiver.StateChanged -= OnStateChanged;
+    }
+}
