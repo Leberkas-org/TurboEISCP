@@ -17,6 +17,7 @@ public sealed class ReceiverStateActor : ReceiveActor
     public sealed record SetInput(string Code);
     public sealed record SendRaw(string Code, string Parameter);
     public sealed record Subscribe(Action<ReceiverState> Handler);
+    public sealed record SubscribeEvents(Action<string, string> Handler);
 
     // State snapshot pushed to subscribers
     public sealed record ReceiverState(
@@ -29,6 +30,7 @@ public sealed class ReceiverStateActor : ReceiveActor
 
     private readonly IOnkyoClientFactory _factory;
     private readonly List<Action<ReceiverState>> _subscribers = [];
+    private readonly List<Action<string, string>> _eventSubscribers = [];
     private IOnkyoConnection? _connection;
     private CancellationTokenSource? _eventLoopCts;
 
@@ -53,6 +55,7 @@ public sealed class ReceiverStateActor : ReceiveActor
         Receive<SetInput>(msg => Send("SLI", msg.Code));
         Receive<SendRaw>(msg => Send(msg.Code, msg.Parameter));
         Receive<Subscribe>(msg => _subscribers.Add(msg.Handler));
+        Receive<SubscribeEvents>(msg => _eventSubscribers.Add(msg.Handler));
         Receive<IOnkyoEvent>(HandleEvent);
     }
 
@@ -107,6 +110,9 @@ public sealed class ReceiverStateActor : ReceiveActor
         }
 
         NotifySubscribers();
+
+        foreach (var handler in _eventSubscribers)
+            handler(evt.Code, evt.Parameter);
     }
 
     private void StartEventLoop(IOnkyoConnection connection, CancellationToken ct)

@@ -17,7 +17,7 @@ internal static class EiscpFrame
         var bytes = frame.ToArray();
 
         var dataSize = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(8, 4));
-        var body = Encoding.ASCII.GetString(bytes, HeaderSize, dataSize);
+        var body = Encoding.UTF8.GetString(bytes, HeaderSize, dataSize);
 
         // Strip "!1" prefix (unit type prefix)
         if (body.StartsWith("!"))
@@ -57,7 +57,7 @@ internal static class EiscpFrame
     public static ByteString Encode(OnkyoMessage msg, string terminator)
     {
         var body = $"!{UnitType}{msg.Code}{msg.Parameter}{terminator}";
-        var bodyBytes = Encoding.ASCII.GetBytes(body);
+        var bodyBytes = Encoding.UTF8.GetBytes(body);
         var dataSize = bodyBytes.Length;
 
         var frame = new byte[HeaderSize + dataSize];

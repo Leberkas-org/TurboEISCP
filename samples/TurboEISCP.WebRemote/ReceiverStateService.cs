@@ -12,18 +12,25 @@ public sealed class ReceiverStateService
         new(false, false, 0, false, "", null);
 
     public event Action? StateChanged;
+    public event Action<string, string>? EventReceived;
 
     public ReceiverStateService(ActorSystem system, IOnkyoClientFactory factory)
     {
         _factory = factory;
         _actor = system.ActorOf(ReceiverStateActor.Props(factory), "receiver-state");
         _actor.Tell(new ReceiverStateActor.Subscribe(OnStateChanged));
+        _actor.Tell(new ReceiverStateActor.SubscribeEvents(OnEventReceived));
     }
 
     private void OnStateChanged(ReceiverStateActor.ReceiverState state)
     {
         Current = state;
         StateChanged?.Invoke();
+    }
+
+    private void OnEventReceived(string code, string parameter)
+    {
+        EventReceived?.Invoke(code, parameter);
     }
 
     public Task<IReadOnlyList<OnkyoEndpoint>> DiscoverAsync(CancellationToken ct = default) =>
