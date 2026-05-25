@@ -1,3 +1,4 @@
+using TurboEISCP.Generator.Catalog;
 using TurboEISCP.Generator.Commands;
 using TurboEISCP.Generator.Dispatch;
 using TurboEISCP.Generator.Events;
@@ -9,7 +10,7 @@ internal static class CodeGenerator
 {
     public static void Generate(string yamlPath, string outputDir)
     {
-        var specs = YamlReader.ReadFromFile(yamlPath);
+        var (specs, modelSets) = YamlReader.ReadFromFile(yamlPath);
 
         var commandsDir = Path.Combine(outputDir, "Commands");
         var eventsDir = Path.Combine(outputDir, "Events");
@@ -35,6 +36,9 @@ internal static class CodeGenerator
         var parserCode = ParserEmitter.Emit(specs);
         File.WriteAllText(Path.Combine(eventsDir, "OnkyoEventParser.g.cs"), parserCode);
 
-        Console.WriteLine($"Generated {emitted} command/event pairs + dispatcher in {outputDir}");
+        var catalogCode = CatalogEmitter.Emit(specs, modelSets);
+        File.WriteAllText(Path.Combine(outputDir, "CommandCatalog.g.cs"), catalogCode);
+
+        Console.WriteLine($"Generated {emitted} command/event pairs + catalog + dispatcher in {outputDir}");
     }
 }

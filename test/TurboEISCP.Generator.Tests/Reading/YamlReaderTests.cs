@@ -215,7 +215,7 @@ public class YamlReaderTests
         try
         {
             File.WriteAllText(path, yaml);
-            return YamlReader.ReadFromFile(path);
+            return YamlReader.ReadFromFile(path).Commands;
         }
         finally
         {

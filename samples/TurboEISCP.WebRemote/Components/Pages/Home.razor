@@ -72,10 +72,11 @@ else
     private string _manualIp = "";
     private string? _error;
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         Receiver.StateChanged += OnStateChanged;
-        await Discover();
+        if (!Receiver.Current.IsConnected)
+            _ = Discover();
     }
 
     private async Task Discover()

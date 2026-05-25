@@ -1,105 +1,384 @@
 @inject ReceiverStateService Receiver
 @implements IDisposable
 
-<div class="container mt-4" style="max-width: 500px;">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3 class="mb-0">@Receiver.Current.ConnectedModel</h3>
-        <div class="d-flex align-items-center gap-2">
-            <span class="badge @(Receiver.Current.IsPoweredOn ? "bg-success" : "bg-secondary")">
-                @(Receiver.Current.IsPoweredOn ? "ON" : "STANDBY")
-            </span>
-            <button class="btn btn-outline-secondary btn-sm" @onclick="() => Receiver.Disconnect()">Disconnect</button>
-        </div>
+<div class="remote">
+    <!-- Header -->
+    <div class="remote-header">
+        <span class="remote-brand">ONKYO</span>
+        <span class="remote-model">@Receiver.Current.ConnectedModel</span>
+        <button class="remote-disconnect" @onclick="() => Receiver.Disconnect()">✕</button>
     </div>
 
     <!-- Power -->
-    <div class="card mb-3">
-        <div class="card-body d-flex justify-content-between align-items-center">
-            <h5 class="card-title mb-0">Power</h5>
-            <div class="btn-group">
-                <button class="btn @(Receiver.Current.IsPoweredOn ? "btn-success" : "btn-outline-success")"
-                        @onclick="() => Receiver.SetPower(true)">
-                    On
+    <div class="remote-section">
+        <button class="remote-btn power-btn @(Receiver.Current.IsPoweredOn ? "on" : "")"
+                @onclick="() => Receiver.SetPower(!Receiver.Current.IsPoweredOn)">
+            <span class="power-icon">⏻</span>
+        </button>
+    </div>
+
+    <!-- Input Selector -->
+    <div class="remote-section">
+        <div class="section-label">INPUT</div>
+        <div class="input-grid">
+            @foreach (var input in Inputs)
+            {
+                <button class="remote-btn input-btn @(Receiver.Current.Input == input.Code ? "active" : "")"
+                        @onclick="() => Receiver.SetInput(input.Code)">
+                    @input.Label
                 </button>
-                <button class="btn @(!Receiver.Current.IsPoweredOn ? "btn-danger" : "btn-outline-danger")"
-                        @onclick="() => Receiver.SetPower(false)">
-                    Off
-                </button>
-            </div>
+            }
         </div>
     </div>
 
-    @if (Receiver.Current.IsPoweredOn)
-    {
+    <!-- Volume & Navigation row -->
+    <div class="vol-nav-row">
         <!-- Volume -->
-        <div class="card mb-3">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h5 class="card-title mb-0">Volume</h5>
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="badge bg-primary fs-6">@Receiver.Current.Volume</span>
-                        <button class="btn btn-sm @(Receiver.Current.IsMuted ? "btn-warning" : "btn-outline-warning")"
-                                @onclick="() => Receiver.SetMute(!Receiver.Current.IsMuted)">
-                            @(Receiver.Current.IsMuted ? "Unmute" : "Mute")
-                        </button>
-                    </div>
-                </div>
-                <input type="range" class="form-range" min="0" max="80" step="1"
-                       value="@Receiver.Current.Volume"
-                       @oninput="OnVolumeChange"
-                       disabled="@Receiver.Current.IsMuted" />
-                <div class="d-flex justify-content-between">
-                    <small class="text-muted">0</small>
-                    <small class="text-muted">80</small>
-                </div>
+        <div class="vol-col">
+            <button class="remote-btn vol-btn" @onclick="VolumeUp">VOL +</button>
+            <div class="vol-display @(Receiver.Current.IsMuted ? "muted" : "")">
+                @(Receiver.Current.IsMuted ? "MUTE" : Receiver.Current.Volume.ToString())
             </div>
+            <button class="remote-btn vol-btn" @onclick="VolumeDown">VOL −</button>
+            <button class="remote-btn mute-btn @(Receiver.Current.IsMuted ? "active" : "")"
+                    @onclick="() => Receiver.SetMute(!Receiver.Current.IsMuted)">
+                MUTE
+            </button>
         </div>
 
-        <!-- Input Selector -->
-        <div class="card mb-3">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h5 class="card-title mb-0">Input</h5>
-                    @if (!string.IsNullOrEmpty(Receiver.Current.Input))
-                    {
-                        <small class="text-muted">Current: @Receiver.Current.Input</small>
-                    }
-                </div>
-                <div class="d-grid gap-2">
-                    @foreach (var input in Inputs)
-                    {
-                        <button class="btn @(Receiver.Current.Input == input.Code ? "btn-primary" : "btn-outline-primary")"
-                                @onclick="() => Receiver.SetInput(input.Code)">
-                            @input.Label
-                        </button>
-                    }
-                </div>
+        <!-- Navigation D-Pad -->
+        <div class="nav-col">
+            <div class="dpad">
+                <button class="remote-btn dpad-btn up" @onclick='() => Receiver.SendRaw("OSD", "UP")'>▲</button>
+                <button class="remote-btn dpad-btn left" @onclick='() => Receiver.SendRaw("OSD", "LEFT")'>◀</button>
+                <button class="remote-btn dpad-btn enter" @onclick='() => Receiver.SendRaw("OSD", "ENTER")'>OK</button>
+                <button class="remote-btn dpad-btn right" @onclick='() => Receiver.SendRaw("OSD", "RIGHT")'>▶</button>
+                <button class="remote-btn dpad-btn down" @onclick='() => Receiver.SendRaw("OSD", "DOWN")'>▼</button>
             </div>
+            <button class="remote-btn back-btn" @onclick='() => Receiver.SendRaw("OSD", "RETURN")'>↩ BACK</button>
         </div>
-    }
-    else
-    {
-        <div class="alert alert-secondary mt-3">
-            Power on the receiver to access volume and input controls.
+    </div>
+
+    <!-- Listening Mode -->
+    <div class="remote-section">
+        <div class="section-label">LISTENING MODE</div>
+        <div class="mode-grid">
+            @foreach (var mode in ListeningModes)
+            {
+                <button class="remote-btn mode-btn" @onclick="() => Receiver.SendRaw(mode.Code, mode.Param)">
+                    @mode.Label
+                </button>
+            }
         </div>
-    }
+    </div>
 </div>
+
+<style>
+    .remote {
+        max-width: 380px;
+        margin: 0 auto;
+        padding: 28px 20px 36px;
+        background: linear-gradient(170deg, #1a1a1e 0%, #111114 40%, #0d0d10 100%);
+        border-radius: 32px 32px 40px 40px;
+        box-shadow:
+            0 2px 0 #2a2a30,
+            0 8px 32px rgba(0,0,0,0.7),
+            inset 0 1px 0 rgba(255,255,255,0.04);
+        font-family: -apple-system, 'Segoe UI', sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    .remote-header {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin-bottom: 24px;
+        position: relative;
+    }
+
+    .remote-brand {
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 6px;
+        color: #e8e4d9;
+        text-transform: uppercase;
+    }
+
+    .remote-model {
+        font-size: 10px;
+        color: #555;
+        letter-spacing: 1px;
+        position: absolute;
+        bottom: -14px;
+    }
+
+    .remote-disconnect {
+        position: absolute;
+        right: 0;
+        top: -4px;
+        background: none;
+        border: none;
+        color: #444;
+        font-size: 16px;
+        cursor: pointer;
+        padding: 4px 8px;
+        border-radius: 4px;
+        transition: color 0.15s;
+    }
+    .remote-disconnect:hover { color: #e55; }
+
+    .remote-section {
+        margin-bottom: 20px;
+    }
+
+    .section-label {
+        font-size: 9px;
+        letter-spacing: 3px;
+        color: #555;
+        text-transform: uppercase;
+        text-align: center;
+        margin-bottom: 10px;
+    }
+
+    /* Base button */
+    .remote-btn {
+        border: none;
+        cursor: pointer;
+        font-family: inherit;
+        transition: all 0.1s ease;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .remote-btn:active {
+        transform: scale(0.95);
+    }
+
+    /* Power */
+    .power-btn {
+        display: block;
+        margin: 0 auto;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: linear-gradient(145deg, #222228, #1a1a1f);
+        box-shadow:
+            0 2px 8px rgba(0,0,0,0.5),
+            inset 0 1px 0 rgba(255,255,255,0.06);
+        color: #666;
+        font-size: 22px;
+    }
+    .power-btn.on {
+        box-shadow:
+            0 0 16px rgba(76, 217, 100, 0.3),
+            0 2px 8px rgba(0,0,0,0.5),
+            inset 0 1px 0 rgba(255,255,255,0.06);
+        color: #4cd964;
+    }
+    .power-btn:active {
+        background: linear-gradient(145deg, #1a1a1f, #222228);
+    }
+
+    .power-icon { line-height: 1; }
+
+    /* Input grid */
+    .input-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+    }
+
+    .input-btn {
+        padding: 10px 2px;
+        border-radius: 6px;
+        background: linear-gradient(145deg, #28282e, #1e1e23);
+        box-shadow:
+            0 2px 4px rgba(0,0,0,0.4),
+            inset 0 1px 0 rgba(255,255,255,0.04);
+        color: #999;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+        text-align: center;
+    }
+    .input-btn.active {
+        background: linear-gradient(145deg, #1a3a5c, #14304e);
+        color: #5bb8f5;
+        box-shadow:
+            0 0 10px rgba(91, 184, 245, 0.15),
+            0 2px 4px rgba(0,0,0,0.4),
+            inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+    .input-btn:active {
+        background: linear-gradient(145deg, #1e1e23, #28282e);
+    }
+
+    /* Volume + Nav row */
+    .vol-nav-row {
+        display: flex;
+        gap: 16px;
+        margin-bottom: 20px;
+    }
+
+    .vol-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        flex: 0 0 90px;
+    }
+
+    .vol-btn {
+        width: 84px;
+        padding: 16px 0;
+        border-radius: 10px;
+        background: linear-gradient(145deg, #28282e, #1e1e23);
+        box-shadow:
+            0 2px 6px rgba(0,0,0,0.5),
+            inset 0 1px 0 rgba(255,255,255,0.04);
+        color: #bbb;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 1px;
+    }
+    .vol-btn:active {
+        background: linear-gradient(145deg, #1e1e23, #28282e);
+    }
+
+    .vol-display {
+        font-size: 22px;
+        font-weight: 300;
+        color: #5bb8f5;
+        letter-spacing: 2px;
+        text-align: center;
+        padding: 4px 0;
+        font-variant-numeric: tabular-nums;
+    }
+    .vol-display.muted {
+        color: #e55;
+        font-size: 14px;
+        letter-spacing: 3px;
+    }
+
+    .mute-btn {
+        width: 84px;
+        padding: 8px 0;
+        border-radius: 8px;
+        background: linear-gradient(145deg, #28282e, #1e1e23);
+        box-shadow:
+            0 2px 4px rgba(0,0,0,0.4),
+            inset 0 1px 0 rgba(255,255,255,0.04);
+        color: #777;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 2px;
+    }
+    .mute-btn.active {
+        background: linear-gradient(145deg, #4a1a1a, #3a1515);
+        color: #e55;
+        box-shadow:
+            0 0 10px rgba(230, 85, 85, 0.15),
+            0 2px 4px rgba(0,0,0,0.4);
+    }
+
+    /* D-Pad */
+    .nav-col {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .dpad {
+        display: grid;
+        grid-template-columns: 48px 56px 48px;
+        grid-template-rows: 44px 56px 44px;
+        gap: 3px;
+    }
+
+    .dpad-btn {
+        border-radius: 8px;
+        background: linear-gradient(145deg, #28282e, #1e1e23);
+        box-shadow:
+            0 2px 4px rgba(0,0,0,0.4),
+            inset 0 1px 0 rgba(255,255,255,0.04);
+        color: #999;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .dpad-btn:active {
+        background: linear-gradient(145deg, #1e1e23, #28282e);
+    }
+
+    .dpad-btn.up    { grid-column: 2; grid-row: 1; }
+    .dpad-btn.left  { grid-column: 1; grid-row: 2; }
+    .dpad-btn.enter { grid-column: 2; grid-row: 2; border-radius: 50%; background: linear-gradient(145deg, #2d2d35, #232328); color: #ccc; font-size: 13px; font-weight: 700; }
+    .dpad-btn.right { grid-column: 3; grid-row: 2; }
+    .dpad-btn.down  { grid-column: 2; grid-row: 3; }
+
+    .back-btn {
+        padding: 7px 20px;
+        border-radius: 8px;
+        background: linear-gradient(145deg, #28282e, #1e1e23);
+        box-shadow:
+            0 2px 4px rgba(0,0,0,0.4),
+            inset 0 1px 0 rgba(255,255,255,0.04);
+        color: #888;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 1px;
+    }
+
+    /* Listening modes */
+    .mode-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+    }
+
+    .mode-btn {
+        padding: 12px 2px;
+        border-radius: 8px;
+        background: linear-gradient(145deg, #28282e, #1e1e23);
+        box-shadow:
+            0 2px 4px rgba(0,0,0,0.4),
+            inset 0 1px 0 rgba(255,255,255,0.04);
+        color: #999;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+    }
+    .mode-btn:active {
+        background: linear-gradient(145deg, #1e1e23, #28282e);
+        color: #ccc;
+    }
+</style>
 
 @code {
     private record InputOption(string Code, string Label);
+    private record ModeOption(string Code, string Param, string Label);
 
     private static readonly InputOption[] Inputs =
     [
-        new("01", "CBL / SAT"),
+        new("01", "CBL/SAT"),
         new("02", "GAME"),
-        new("10", "BD / DVD"),
+        new("10", "BD/DVD"),
         new("12", "TV"),
-        new("11", "STRM BOX"),
-        new("22", "PHONO"),
+        new("11", "STRM"),
         new("24", "CD"),
-        new("29", "USB"),
-        new("2B", "Network"),
-        new("2E", "Bluetooth"),
+        new("2B", "NET"),
+        new("2E", "BT"),
+    ];
+
+    private static readonly ModeOption[] ListeningModes =
+    [
+        new("LMD", "MOVIE", "Movie"),
+        new("LMD", "MUSIC", "Music"),
+        new("LMD", "GAME", "Game"),
+        new("LMD", "00", "Stereo"),
     ];
 
     protected override void OnInitialized()
@@ -107,16 +386,10 @@
         Receiver.StateChanged += OnStateChanged;
     }
 
-    private void OnVolumeChange(ChangeEventArgs e)
-    {
-        if (int.TryParse(e.Value?.ToString(), out var vol))
-            Receiver.SetVolume(vol);
-    }
+    private void VolumeUp() => Receiver.SendRaw("MVL", "UP");
+    private void VolumeDown() => Receiver.SendRaw("MVL", "DOWN");
 
-    private void OnStateChanged()
-    {
-        InvokeAsync(StateHasChanged);
-    }
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
 
     public void Dispose()
     {

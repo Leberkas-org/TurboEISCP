@@ -46,4 +46,7 @@ public sealed class ReceiverStateService
 
     public void SetInput(string code) =>
         _actor.Tell(new ReceiverStateActor.SetInput(code));
+
+    public void SendRaw(string code, string parameter) =>
+        _actor.Tell(new ReceiverStateActor.SendRaw(code, parameter));
 }

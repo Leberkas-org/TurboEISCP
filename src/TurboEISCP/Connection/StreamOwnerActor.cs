@@ -18,7 +18,7 @@ internal sealed class StreamOwnerActor : ReceiveActor
         ChannelWriter<IOnkyoEvent> eventWriter) =>
         Akka.Actor.Props.Create(() => new StreamOwnerActor(endpoint, commandReader, eventWriter));
 
-    private StreamOwnerActor(
+    public StreamOwnerActor(
         OnkyoEndpoint endpoint,
         ChannelReader<IOnkyoCommand> commandReader,
         ChannelWriter<IOnkyoEvent> eventWriter)

@@ -1,0 +1,206 @@
+@page "/commands"
+@using TurboEISCP
+@using TurboEISCP.Commands
+@inject ReceiverStateService Receiver
+@implements IDisposable
+@rendermode InteractiveServer
+
+<PageTitle>Command Browser</PageTitle>
+
+<div class="container mt-4">
+    <h3>Command Browser</h3>
+    <p class="text-muted">@CommandCatalog.All.Count commands across @_zones.Count zones</p>
+
+    <!-- Search -->
+    <div class="mb-3">
+        <input type="text" class="form-control" placeholder="Search by code, name, or description..."
+               @bind="_search" @bind:event="oninput" />
+    </div>
+
+    <!-- Model filter -->
+    <div class="mb-3">
+        <div class="input-group">
+            <span class="input-group-text">Model</span>
+            <select class="form-select" @bind="_selectedModel">
+                <option value="">All models</option>
+                @foreach (var model in CommandCatalog.AllModels)
+                {
+                    <option value="@model">@model</option>
+                }
+            </select>
+            @if (Receiver.Current.IsConnected && !string.IsNullOrEmpty(Receiver.Current.ConnectedModel))
+            {
+                <button class="btn btn-outline-primary" @onclick="FilterToConnected">
+                    Filter to @Receiver.Current.ConnectedModel
+                </button>
+            }
+        </div>
+    </div>
+
+    <!-- Zone filter -->
+    <div class="mb-3 d-flex flex-wrap gap-1">
+        <button class="btn btn-sm @(_selectedZone is null ? "btn-primary" : "btn-outline-primary")"
+                @onclick="() => _selectedZone = null">
+            All
+        </button>
+        @foreach (var zone in _zones)
+        {
+            <button class="btn btn-sm @(_selectedZone == zone ? "btn-primary" : "btn-outline-primary")"
+                    @onclick="() => _selectedZone = zone">
+                @zone
+            </button>
+        }
+    </div>
+
+    <p class="text-muted small">Showing @FilteredCommands.Count() commands</p>
+
+    <!-- Commands -->
+    @foreach (var cmd in FilteredCommands)
+    {
+        <div class="card mb-2">
+            <div class="card-header d-flex justify-content-between align-items-center py-2"
+                 @onclick="() => Toggle(cmd.Code)"
+                 style="cursor: pointer;">
+                <div>
+                    <code class="fw-bold">@cmd.Code</code>
+                    <span class="ms-2">@cmd.Name</span>
+                    <span class="badge bg-secondary ms-2">@cmd.Zone</span>
+                </div>
+                <span>@(_expanded.Contains(cmd.Code) ? "▲" : "▼")</span>
+            </div>
+
+            @if (_expanded.Contains(cmd.Code))
+            {
+                <div class="card-body py-2">
+                    <p class="text-muted small mb-2">@cmd.Description</p>
+
+                    @foreach (var val in cmd.Values)
+                    {
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            @if (val.IsQuery)
+                            {
+                                <button class="btn btn-outline-info btn-sm"
+                                        @onclick="() => SendCommand(cmd.Code, val.Key)"
+                                        disabled="@(!Receiver.Current.IsConnected)">
+                                    Query
+                                </button>
+                                <small class="text-muted">@val.Description</small>
+                            }
+                            else if (val.IsRange)
+                            {
+                                var key = RangeKey(cmd.Code, val.Key);
+                                _rangeInputs.TryAdd(key, val.RangeMin ?? 0);
+                                <div class="input-group input-group-sm" style="max-width: 200px;">
+                                    <input type="number" class="form-control" min="@val.RangeMin" max="@val.RangeMax"
+                                           @bind="_rangeInputs[key]" />
+                                    <button class="btn btn-outline-primary"
+                                            @onclick="() => SendRange(cmd.Code, val.Key)"
+                                            disabled="@(!Receiver.Current.IsConnected)">
+                                        Send
+                                    </button>
+                                </div>
+                                <small class="text-muted">@val.Description</small>
+                            }
+                            else
+                            {
+                                <button class="btn btn-outline-primary btn-sm"
+                                        @onclick="() => SendCommand(cmd.Code, val.Key)"
+                                        disabled="@(!Receiver.Current.IsConnected)">
+                                    @val.Key
+                                </button>
+                                <small>
+                                    @if (val.Names.Count > 0)
+                                    {
+                                        @string.Join(", ", val.Names)
+                                        <span class="text-muted">— @val.Description</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">@val.Description</span>
+                                    }
+                                </small>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @if (!FilteredCommands.Any())
+    {
+        <div class="alert alert-info">No commands match your filter.</div>
+    }
+</div>
+
+@code {
+    private string _search = "";
+    private string? _selectedZone;
+    private string _selectedModel = "";
+    private readonly HashSet<string> _expanded = [];
+    private readonly Dictionary<string, int> _rangeInputs = [];
+
+    private List<string> _zones = [];
+
+    private IEnumerable<CommandCatalog.CommandInfo> FilteredCommands =>
+        CommandCatalog.All
+            .Where(c => _selectedZone is null || c.Zone == _selectedZone)
+            .Where(c => string.IsNullOrEmpty(_search) ||
+                        c.Code.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                        c.Name.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                        c.Description.Contains(_search, StringComparison.OrdinalIgnoreCase))
+            .Where(c => string.IsNullOrEmpty(_selectedModel) || CommandSupportsModel(c, _selectedModel));
+
+    protected override void OnInitialized()
+    {
+        _zones = CommandCatalog.All.Select(c => c.Zone).Distinct().ToList();
+        Receiver.StateChanged += OnStateChanged;
+
+        if (Receiver.Current.IsConnected && !string.IsNullOrEmpty(Receiver.Current.ConnectedModel))
+            _selectedModel = Receiver.Current.ConnectedModel;
+    }
+
+    private static bool CommandSupportsModel(CommandCatalog.CommandInfo cmd, string model)
+    {
+        return cmd.Values.Any(v =>
+        {
+            if (string.IsNullOrEmpty(v.ModelSet)) return false;
+            return CommandCatalog.ModelSets.TryGetValue(v.ModelSet, out var models) &&
+                   models.Contains(model);
+        });
+    }
+
+    private void FilterToConnected()
+    {
+        _selectedModel = Receiver.Current.ConnectedModel ?? "";
+    }
+
+    private void Toggle(string code)
+    {
+        if (!_expanded.Remove(code))
+            _expanded.Add(code);
+    }
+
+    private void SendCommand(string code, string parameter)
+    {
+        Receiver.SendRaw(code, parameter);
+    }
+
+    private void SendRange(string code, string rangeKey)
+    {
+        if (_rangeInputs.TryGetValue(RangeKey(code, rangeKey), out var value))
+            Receiver.SendRaw(code, value.ToString("X2"));
+    }
+
+    private static string RangeKey(string code, string valKey) => $"{code}_{valKey}";
+
+    private void OnStateChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Receiver.StateChanged -= OnStateChanged;
+    }
+}

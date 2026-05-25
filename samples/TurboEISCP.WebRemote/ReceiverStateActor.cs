@@ -15,6 +15,7 @@ public sealed class ReceiverStateActor : ReceiveActor
     public sealed record SetVolume(int Level);
     public sealed record SetMute(bool Muted);
     public sealed record SetInput(string Code);
+    public sealed record SendRaw(string Code, string Parameter);
     public sealed record Subscribe(Action<ReceiverState> Handler);
 
     // State snapshot pushed to subscribers
@@ -40,7 +41,7 @@ public sealed class ReceiverStateActor : ReceiveActor
     public static Props Props(IOnkyoClientFactory factory) =>
         Akka.Actor.Props.Create(() => new ReceiverStateActor(factory));
 
-    private ReceiverStateActor(IOnkyoClientFactory factory)
+    public ReceiverStateActor(IOnkyoClientFactory factory)
     {
         _factory = factory;
 
@@ -50,6 +51,7 @@ public sealed class ReceiverStateActor : ReceiveActor
         Receive<SetVolume>(msg => Send("MVL", msg.Level.ToString("X2")));
         Receive<SetMute>(msg => Send("AMT", msg.Muted ? "01" : "00"));
         Receive<SetInput>(msg => Send("SLI", msg.Code));
+        Receive<SendRaw>(msg => Send(msg.Code, msg.Parameter));
         Receive<Subscribe>(msg => _subscribers.Add(msg.Handler));
         Receive<IOnkyoEvent>(HandleEvent);
     }

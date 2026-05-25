@@ -24,7 +24,7 @@ public class FullYamlParseTest
         if (yamlPath is null)
             return; // YAML not fetched yet — skip silently
 
-        var commands = YamlReader.ReadFromFile(yamlPath);
+        var (commands, _) = YamlReader.ReadFromFile(yamlPath);
 
         Assert.True(commands.Count > 200, $"Expected 200+ commands, got {commands.Count}");
 

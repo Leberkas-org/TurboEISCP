@@ -7,7 +7,7 @@ internal static class YamlReader
     private static readonly HashSet<string> ZoneKeys =
         ["main", "zone2", "zone3", "zone4", "net", "dock", "port", "blueray", "tv"];
 
-    public static IReadOnlyList<CommandSpec> ReadFromFile(string yamlPath)
+    public static (IReadOnlyList<CommandSpec> Commands, IReadOnlyDictionary<string, IReadOnlyList<string>> ModelSets) ReadFromFile(string yamlPath)
     {
         using var reader = new StreamReader(yamlPath);
         var yaml = new YamlStream();
@@ -35,7 +35,36 @@ internal static class YamlReader
             }
         }
 
-        return commands;
+        var modelSets = ParseModelSets(root);
+
+        return (commands, modelSets);
+    }
+
+    private static IReadOnlyDictionary<string, IReadOnlyList<string>> ParseModelSets(YamlMappingNode root)
+    {
+        var result = new Dictionary<string, IReadOnlyList<string>>();
+
+        if (!root.Children.TryGetValue(new YamlScalarNode("modelsets"), out var node))
+            return result;
+
+        if (node is not YamlMappingNode setsMapping)
+            return result;
+
+        foreach (var (keyNode, valueNode) in setsMapping.Children)
+        {
+            var setName = ((YamlScalarNode)keyNode).Value!;
+            if (valueNode is YamlSequenceNode seq)
+            {
+                var models = seq.Children
+                    .OfType<YamlScalarNode>()
+                    .Select(n => n.Value!)
+                    .Where(v => v is not null)
+                    .ToList();
+                result[setName] = models;
+            }
+        }
+
+        return result;
     }
 
     private static CommandSpec ParseCommand(string zone, string code, YamlMappingNode node)
