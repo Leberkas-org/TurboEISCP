@@ -1,6 +1,7 @@
 @inject ReceiverStateService Receiver
 @implements IDisposable
 
+<div class="remote-wrapper">
 <div class="remote">
     <!-- Header -->
     <div class="remote-header">
@@ -72,8 +73,22 @@
         </div>
     </div>
 </div>
+</div>
 
 <style>
+    .remote-wrapper {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: calc(100vh - 84px);
+    }
+
+    @@media (min-width: 641px) {
+        .remote-wrapper {
+            min-height: 100vh;
+        }
+    }
+
     .remote {
         max-width: 380px;
         margin: 0 auto;

@@ -11,6 +11,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddSingleton(_ => ActorSystem.Create("turbo-eiscp"));
 builder.Services.AddTurboEISCP();
 builder.Services.AddSingleton<ReceiverStateService>();
+builder.Services.AddHostedService<ReceiverAutoConnectService>();
 
 var app = builder.Build();
 

@@ -26,11 +26,12 @@ public sealed class OnkyoClientFactory : IOnkyoClientFactory
     {
         var commandChannel = Channel.CreateBounded<IOnkyoCommand>(64);
         var eventChannel = Channel.CreateBounded<IOnkyoEvent>(256);
+        var logChannel = Channel.CreateBounded<MessageLog>(1024);
 
         var streamOwner = _system.ActorOf(
-            StreamOwnerActor.Props(endpoint, commandChannel.Reader, eventChannel.Writer),
+            StreamOwnerActor.Props(endpoint, commandChannel.Reader, eventChannel.Writer, logChannel.Writer),
             $"eiscp-{endpoint.Address}-{endpoint.Port}");
 
-        return new OnkyoConnection(endpoint, streamOwner, commandChannel, eventChannel.Reader);
+        return new OnkyoConnection(endpoint, streamOwner, commandChannel, eventChannel.Reader, logChannel.Reader);
     }
 }

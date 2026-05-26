@@ -18,6 +18,7 @@ public sealed class ReceiverStateActor : ReceiveActor
     public sealed record SendRaw(string Code, string Parameter);
     public sealed record Subscribe(Action<ReceiverState> Handler);
     public sealed record SubscribeEvents(Action<string, string> Handler);
+    public sealed record SubscribeLog(Action<MessageLog> Handler);
 
     // State snapshot pushed to subscribers
     public sealed record ReceiverState(
@@ -31,6 +32,8 @@ public sealed class ReceiverStateActor : ReceiveActor
     private readonly IOnkyoClientFactory _factory;
     private readonly List<Action<ReceiverState>> _subscribers = [];
     private readonly List<Action<string, string>> _eventSubscribers = [];
+    private readonly List<Action<MessageLog>> _logSubscribers = [];
+    private readonly Queue<MessageLog> _logBuffer = new();
     private IOnkyoConnection? _connection;
     private CancellationTokenSource? _eventLoopCts;
 
@@ -56,7 +59,20 @@ public sealed class ReceiverStateActor : ReceiveActor
         Receive<SendRaw>(msg => Send(msg.Code, msg.Parameter));
         Receive<Subscribe>(msg => _subscribers.Add(msg.Handler));
         Receive<SubscribeEvents>(msg => _eventSubscribers.Add(msg.Handler));
+        Receive<SubscribeLog>(msg =>
+        {
+            foreach (var entry in _logBuffer)
+                msg.Handler(entry);
+            _logSubscribers.Add(msg.Handler);
+        });
         Receive<IOnkyoEvent>(HandleEvent);
+        Receive<MessageLog>(msg =>
+        {
+            _logBuffer.Enqueue(msg);
+            while (_logBuffer.Count > 100)
+                _logBuffer.Dequeue();
+            foreach (var h in _logSubscribers) h(msg);
+        });
     }
 
     private void HandleConnect(OnkyoEndpoint endpoint)
@@ -68,6 +84,7 @@ public sealed class ReceiverStateActor : ReceiveActor
 
         _eventLoopCts = new CancellationTokenSource();
         StartEventLoop(_connection, _eventLoopCts.Token);
+        StartLogLoop(_connection, _eventLoopCts.Token);
 
         SendInitialQueries();
         NotifySubscribers();
@@ -124,6 +141,20 @@ public sealed class ReceiverStateActor : ReceiveActor
             {
                 await foreach (var evt in connection.Events.ReadAllAsync(ct))
                     self.Tell(evt);
+            }
+            catch (OperationCanceledException) { }
+        }, ct);
+    }
+
+    private void StartLogLoop(IOnkyoConnection connection, CancellationToken ct)
+    {
+        var self = Self;
+        Task.Run(async () =>
+        {
+            try
+            {
+                await foreach (var log in connection.Log.ReadAllAsync(ct))
+                    self.Tell(log);
             }
             catch (OperationCanceledException) { }
         }, ct);

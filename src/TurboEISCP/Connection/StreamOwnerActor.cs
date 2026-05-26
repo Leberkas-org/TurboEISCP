@@ -15,13 +15,15 @@ internal sealed class StreamOwnerActor : ReceiveActor
     public static Props Props(
         OnkyoEndpoint endpoint,
         ChannelReader<IOnkyoCommand> commandReader,
-        ChannelWriter<IOnkyoEvent> eventWriter) =>
-        Akka.Actor.Props.Create(() => new StreamOwnerActor(endpoint, commandReader, eventWriter));
+        ChannelWriter<IOnkyoEvent> eventWriter,
+        ChannelWriter<MessageLog>? logWriter = null) =>
+        Akka.Actor.Props.Create(() => new StreamOwnerActor(endpoint, commandReader, eventWriter, logWriter));
 
     public StreamOwnerActor(
         OnkyoEndpoint endpoint,
         ChannelReader<IOnkyoCommand> commandReader,
-        ChannelWriter<IOnkyoEvent> eventWriter)
+        ChannelWriter<IOnkyoEvent> eventWriter,
+        ChannelWriter<MessageLog>? logWriter)
     {
         var terminatorTcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -32,10 +34,19 @@ internal sealed class StreamOwnerActor : ReceiveActor
             endpoint.Address.ToString(), endpoint.Port);
 
         var outbound = Flow.Create<IOnkyoCommand>()
-            .Select(cmd => new OnkyoMessage(cmd.Code, cmd.Parameter))
+            .Select(cmd =>
+            {
+                logWriter?.TryWrite(new MessageLog(DateTime.Now, MessageDirection.Sent, cmd.Code, cmd.Parameter));
+                return new OnkyoMessage(cmd.Code, cmd.Parameter);
+            })
             .Via(encoder);
 
-        var inbound = decoder.Select(OnkyoEventParser.Parse);
+        var inbound = decoder.Select(msg =>
+        {
+            var evt = OnkyoEventParser.Parse(msg);
+            logWriter?.TryWrite(new MessageLog(DateTime.Now, MessageDirection.Received, evt.Code, evt.Parameter));
+            return evt;
+        });
 
         var codec = BidiFlow.FromFlowsMat(outbound, inbound, Keep.None);
         var protocolFlow = codec.Join(tcpFlow);

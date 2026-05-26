@@ -13,6 +13,14 @@ public sealed class ReceiverStateService
 
     public event Action? StateChanged;
     public event Action<string, string>? EventReceived;
+    public event Action<MessageLog>? LogReceived;
+
+    private readonly Queue<MessageLog> _logBuffer = new();
+    private readonly object _logLock = new();
+    public IReadOnlyList<MessageLog> LogSnapshot
+    {
+        get { lock (_logLock) return _logBuffer.ToArray(); }
+    }
 
     public ReceiverStateService(ActorSystem system, IOnkyoClientFactory factory)
     {
@@ -20,6 +28,7 @@ public sealed class ReceiverStateService
         _actor = system.ActorOf(ReceiverStateActor.Props(factory), "receiver-state");
         _actor.Tell(new ReceiverStateActor.Subscribe(OnStateChanged));
         _actor.Tell(new ReceiverStateActor.SubscribeEvents(OnEventReceived));
+        _actor.Tell(new ReceiverStateActor.SubscribeLog(OnLogReceived));
     }
 
     private void OnStateChanged(ReceiverStateActor.ReceiverState state)
@@ -31,6 +40,17 @@ public sealed class ReceiverStateService
     private void OnEventReceived(string code, string parameter)
     {
         EventReceived?.Invoke(code, parameter);
+    }
+
+    private void OnLogReceived(MessageLog log)
+    {
+        lock (_logLock)
+        {
+            _logBuffer.Enqueue(log);
+            while (_logBuffer.Count > 100)
+                _logBuffer.Dequeue();
+        }
+        LogReceived?.Invoke(log);
     }
 
     public Task<IReadOnlyList<OnkyoEndpoint>> DiscoverAsync(CancellationToken ct = default) =>

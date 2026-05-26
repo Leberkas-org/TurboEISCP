@@ -11,4 +11,6 @@ public interface IOnkyoConnection : IAsyncDisposable
     ChannelWriter<IOnkyoCommand> Commands { get; }
 
     ChannelReader<IOnkyoEvent> Events { get; }
+
+    ChannelReader<MessageLog> Log { get; }
 }
