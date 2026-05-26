@@ -15,9 +15,9 @@ internal static class ParserEmitter
         sb.AppendLine();
         sb.AppendLine("namespace TurboEISCP.Events;");
         sb.AppendLine();
-        sb.AppendLine("internal static partial class OnkyoEventParser");
+        sb.AppendLine("internal static partial class EiscpEventParser");
         sb.AppendLine("{");
-        sb.AppendLine("    public static IOnkyoEvent Parse(OnkyoMessage msg) => msg.Code switch");
+        sb.AppendLine("    public static IEiscpEvent Parse(EiscpMessage msg) => msg.Code switch");
         sb.AppendLine("    {");
 
         var seen = new HashSet<string>();
@@ -30,7 +30,7 @@ internal static class ParserEmitter
             sb.AppendLine($"        \"{spec.Code}\" when {typeName}Changed.TryParse(msg, out var e) => e!,");
         }
 
-        sb.AppendLine("        _ => new RawOnkyoEvent(msg.Code, msg.Parameter)");
+        sb.AppendLine("        _ => new RawEiscpEvent(msg.Code, msg.Parameter)");
         sb.AppendLine("    };");
         sb.AppendLine("}");
 

@@ -6,7 +6,7 @@ namespace TurboEISCP.WebRemote;
 public sealed class ReceiverStateService
 {
     private readonly IActorRef _actor;
-    private readonly IOnkyoClientFactory _factory;
+    private readonly IEiscpClientFactory _factory;
 
     public ReceiverStateActor.ReceiverState Current { get; private set; } =
         new(false, false, 0, false, "", null);
@@ -22,7 +22,7 @@ public sealed class ReceiverStateService
         get { lock (_logLock) return _logBuffer.ToArray(); }
     }
 
-    public ReceiverStateService(ActorSystem system, IOnkyoClientFactory factory)
+    public ReceiverStateService(ActorSystem system, IEiscpClientFactory factory)
     {
         _factory = factory;
         _actor = system.ActorOf(ReceiverStateActor.Props(factory), "receiver-state");
@@ -53,10 +53,10 @@ public sealed class ReceiverStateService
         LogReceived?.Invoke(log);
     }
 
-    public Task<IReadOnlyList<OnkyoEndpoint>> DiscoverAsync(CancellationToken ct = default) =>
+    public Task<IReadOnlyList<EiscpEndpoint>> DiscoverAsync(CancellationToken ct = default) =>
         _factory.DiscoverAsync(TimeSpan.FromSeconds(3), ct);
 
-    public void Connect(OnkyoEndpoint endpoint) =>
+    public void Connect(EiscpEndpoint endpoint) =>
         _actor.Tell(new ReceiverStateActor.ConnectTo(endpoint));
 
     public void Disconnect() =>

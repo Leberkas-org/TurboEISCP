@@ -1,6 +1,6 @@
 namespace TurboEISCP.Commands;
 
-public interface IOnkyoCommand
+public interface IEiscpCommand
 {
     string Code { get; }
     string Parameter { get; }

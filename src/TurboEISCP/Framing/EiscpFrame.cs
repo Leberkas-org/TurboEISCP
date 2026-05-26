@@ -12,7 +12,7 @@ internal static class EiscpFrame
     internal const string DefaultTerminator = "\r\n";
     internal const string UnitType = "1"; // receiver = "1"
 
-    public static OnkyoMessage Decode(ByteString frame)
+    public static EiscpMessage Decode(ByteString frame)
     {
         var bytes = frame.ToArray();
 
@@ -30,7 +30,7 @@ internal static class EiscpFrame
         // Strip terminator(s)
         body = body.TrimEnd('\r', '\n', '\x1a');
 
-        return OnkyoMessage.Parse(body);
+        return EiscpMessage.Parse(body);
     }
 
     public static string DetectTerminator(ByteString frame)
@@ -54,7 +54,7 @@ internal static class EiscpFrame
         return DefaultTerminator;
     }
 
-    public static ByteString Encode(OnkyoMessage msg, string terminator)
+    public static ByteString Encode(EiscpMessage msg, string terminator)
     {
         var body = $"!{UnitType}{msg.Code}{msg.Parameter}{terminator}";
         var bodyBytes = Encoding.UTF8.GetBytes(body);

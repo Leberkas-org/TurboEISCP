@@ -6,7 +6,7 @@ namespace TurboEISCP.Framing;
 
 internal static class EiscpDecoder
 {
-    public static Flow<ByteString, OnkyoMessage, NotUsed> Create(
+    public static Flow<ByteString, EiscpMessage, NotUsed> Create(
         TaskCompletionSource<string>? terminatorDetected = null)
     {
         var firstFrame = true;

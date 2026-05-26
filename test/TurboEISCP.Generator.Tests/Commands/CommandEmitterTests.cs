@@ -24,7 +24,7 @@ public class CommandEmitterTests
 
         var code = CommandEmitter.Emit(spec);
 
-        Assert.Contains("public sealed record SetMasterVolume(int Level) : IOnkyoCommand", code);
+        Assert.Contains("public sealed record SetMasterVolume(int Level) : IEiscpCommand", code);
         Assert.Contains("public string Code => \"MVL\";", code);
         Assert.Contains("Level.ToString(\"X2\", CultureInfo.InvariantCulture)", code);
         Assert.Contains("public sealed record MasterVolumeQuery()", code);
@@ -51,7 +51,7 @@ public class CommandEmitterTests
 
         var code = CommandEmitter.Emit(spec);
 
-        Assert.Contains("public sealed record SetSystemPower(string Value) : IOnkyoCommand", code);
+        Assert.Contains("public sealed record SetSystemPower(string Value) : IEiscpCommand", code);
         Assert.Contains("public string Code => \"PWR\";", code);
         Assert.Contains("public sealed record SystemPowerQuery()", code);
     }

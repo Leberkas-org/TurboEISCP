@@ -1,4 +1,4 @@
-namespace TurboEISCP.Connection;
+namespace TurboEISCP.WebRemote;
 
 public enum MessageDirection { Sent, Received }
 

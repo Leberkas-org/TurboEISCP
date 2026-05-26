@@ -40,7 +40,7 @@ internal static class CommandEmitter
         sb.AppendLine("/// <summary>");
         sb.AppendLine($"/// {desc}");
         sb.AppendLine("/// </summary>");
-        sb.AppendLine($"public sealed record Set{typeName}(int Level) : IOnkyoCommand");
+        sb.AppendLine($"public sealed record Set{typeName}(int Level) : IEiscpCommand");
         sb.AppendLine("{");
         sb.AppendLine($"    public string Code => \"{spec.Code}\";");
         sb.AppendLine("    public string Parameter => Level.ToString(\"X2\", CultureInfo.InvariantCulture);");
@@ -53,7 +53,7 @@ internal static class CommandEmitter
         sb.AppendLine("/// <summary>");
         sb.AppendLine($"/// {desc}");
         sb.AppendLine("/// </summary>");
-        sb.AppendLine($"public sealed record Set{typeName}(string Value) : IOnkyoCommand");
+        sb.AppendLine($"public sealed record Set{typeName}(string Value) : IEiscpCommand");
         sb.AppendLine("{");
         sb.AppendLine($"    public string Code => \"{spec.Code}\";");
         sb.AppendLine("    public string Parameter => Value;");
@@ -70,7 +70,7 @@ internal static class CommandEmitter
         sb.AppendLine("/// <summary>");
         sb.AppendLine($"/// {desc}");
         sb.AppendLine("/// </summary>");
-        sb.AppendLine($"public sealed record Set{typeName}(string Value) : IOnkyoCommand");
+        sb.AppendLine($"public sealed record Set{typeName}(string Value) : IEiscpCommand");
         sb.AppendLine("{");
         sb.AppendLine($"    public string Code => \"{spec.Code}\";");
         sb.AppendLine("    public string Parameter => Value;");
@@ -83,7 +83,7 @@ internal static class CommandEmitter
         if (!spec.Values.Any(v => v.IsQuery))
             return;
 
-        sb.AppendLine($"public sealed record {typeName}Query() : IOnkyoCommand");
+        sb.AppendLine($"public sealed record {typeName}Query() : IEiscpCommand");
         sb.AppendLine("{");
         sb.AppendLine($"    public string Code => \"{spec.Code}\";");
         sb.AppendLine("    public string Parameter => \"QSTN\";");

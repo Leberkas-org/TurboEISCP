@@ -2,7 +2,7 @@ using System.Net;
 
 namespace TurboEISCP.Connection;
 
-public sealed record OnkyoEndpoint(
+public sealed record EiscpEndpoint(
     IPAddress Address,
     int Port = 60128,
     string? Model = null,

@@ -34,7 +34,7 @@ internal static class CodeGenerator
         }
 
         var parserCode = ParserEmitter.Emit(specs);
-        File.WriteAllText(Path.Combine(eventsDir, "OnkyoEventParser.g.cs"), parserCode);
+        File.WriteAllText(Path.Combine(eventsDir, "EiscpEventParser.g.cs"), parserCode);
 
         var catalogCode = CatalogEmitter.Emit(specs, modelSets);
         File.WriteAllText(Path.Combine(outputDir, "CommandCatalog.g.cs"), catalogCode);

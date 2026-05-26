@@ -8,12 +8,12 @@ namespace TurboEISCP.Discovery;
 
 internal static class EiscpDiscovery
 {
-    public static async Task<IReadOnlyList<OnkyoEndpoint>> DiscoverAsync(
+    public static async Task<IReadOnlyList<EiscpEndpoint>> DiscoverAsync(
         TimeSpan timeout,
         CancellationToken ct = default)
     {
         var discoveryPacket = BuildDiscoveryPacket();
-        var endpoints = new List<OnkyoEndpoint>();
+        var endpoints = new List<EiscpEndpoint>();
 
         using var udp = new UdpClient();
         udp.EnableBroadcast = true;
@@ -22,7 +22,7 @@ internal static class EiscpDiscovery
         await udp.SendAsync(
             discoveryPacket,
             discoveryPacket.Length,
-            new IPEndPoint(IPAddress.Broadcast, OnkyoEndpoint.DefaultPort));
+            new IPEndPoint(IPAddress.Broadcast, EiscpEndpoint.DefaultPort));
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(timeout);
@@ -69,7 +69,7 @@ internal static class EiscpDiscovery
         return packet;
     }
 
-    internal static OnkyoEndpoint? ParseDiscoveryResponse(byte[] data, IPEndPoint sender)
+    internal static EiscpEndpoint? ParseDiscoveryResponse(byte[] data, IPEndPoint sender)
     {
         if (data.Length < EiscpFrame.HeaderSize + 5)
             return null;
@@ -101,9 +101,9 @@ internal static class EiscpDiscovery
 
         var model = parts[0];
         int.TryParse(parts[1], out var port);
-        if (port == 0) port = OnkyoEndpoint.DefaultPort;
+        if (port == 0) port = EiscpEndpoint.DefaultPort;
 
-        return new OnkyoEndpoint(
+        return new EiscpEndpoint(
             Address: sender.Address,
             Port: port,
             Model: model);

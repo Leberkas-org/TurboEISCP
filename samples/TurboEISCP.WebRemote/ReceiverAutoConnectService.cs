@@ -6,13 +6,13 @@ namespace TurboEISCP.WebRemote;
 public sealed class ReceiverAutoConnectService : BackgroundService
 {
     private readonly ReceiverStateService _receiver;
-    private readonly IOnkyoClientFactory _factory;
+    private readonly IEiscpClientFactory _factory;
     private readonly IConfiguration _config;
     private readonly ILogger<ReceiverAutoConnectService> _logger;
 
     public ReceiverAutoConnectService(
         ReceiverStateService receiver,
-        IOnkyoClientFactory factory,
+        IEiscpClientFactory factory,
         IConfiguration config,
         ILogger<ReceiverAutoConnectService> logger)
     {
@@ -32,7 +32,7 @@ public sealed class ReceiverAutoConnectService : BackgroundService
         if (!string.IsNullOrEmpty(host) && IPAddress.TryParse(host, out var ip))
         {
             _logger.LogInformation("Connecting to configured receiver at {Host}", host);
-            _receiver.Connect(new OnkyoEndpoint(ip));
+            _receiver.Connect(new EiscpEndpoint(ip));
             return;
         }
 

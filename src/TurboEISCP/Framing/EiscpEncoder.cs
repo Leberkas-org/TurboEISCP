@@ -6,11 +6,11 @@ namespace TurboEISCP.Framing;
 
 internal static class EiscpEncoder
 {
-    public static Flow<OnkyoMessage, ByteString, NotUsed> Create(
+    public static Flow<EiscpMessage, ByteString, NotUsed> Create(
         string? terminatorOverride = null,
         TaskCompletionSource<string>? terminatorDetected = null)
     {
-        return Flow.Create<OnkyoMessage>()
+        return Flow.Create<EiscpMessage>()
             .Select(msg =>
             {
                 var terminator = terminatorOverride

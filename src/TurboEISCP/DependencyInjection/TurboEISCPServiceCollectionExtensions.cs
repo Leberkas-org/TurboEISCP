@@ -7,10 +7,10 @@ public static class TurboEISCPServiceCollectionExtensions
 {
     public static IServiceCollection AddTurboEISCP(this IServiceCollection services)
     {
-        services.AddSingleton<IOnkyoClientFactory>(sp =>
+        services.AddSingleton<IEiscpClientFactory>(sp =>
         {
             var system = sp.GetRequiredService<Akka.Actor.ActorSystem>();
-            return new OnkyoClientFactory(system);
+            return new EiscpClientFactory(system);
         });
 
         return services;

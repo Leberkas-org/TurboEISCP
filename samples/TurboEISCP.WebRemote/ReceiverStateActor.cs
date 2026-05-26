@@ -9,7 +9,7 @@ namespace TurboEISCP.WebRemote;
 public sealed class ReceiverStateActor : ReceiveActor
 {
     // Commands
-    public sealed record ConnectTo(OnkyoEndpoint Endpoint);
+    public sealed record ConnectTo(EiscpEndpoint Endpoint);
     public sealed record Disconnect;
     public sealed record SetPower(bool On);
     public sealed record SetVolume(int Level);
@@ -29,12 +29,12 @@ public sealed class ReceiverStateActor : ReceiveActor
         string Input,
         string? ConnectedModel);
 
-    private readonly IOnkyoClientFactory _factory;
+    private readonly IEiscpClientFactory _factory;
     private readonly List<Action<ReceiverState>> _subscribers = [];
     private readonly List<Action<string, string>> _eventSubscribers = [];
     private readonly List<Action<MessageLog>> _logSubscribers = [];
     private readonly Queue<MessageLog> _logBuffer = new();
-    private IOnkyoConnection? _connection;
+    private IEiscpConnection? _connection;
     private CancellationTokenSource? _eventLoopCts;
 
     private bool _isPoweredOn;
@@ -43,10 +43,10 @@ public sealed class ReceiverStateActor : ReceiveActor
     private string _input = "";
     private string? _connectedModel;
 
-    public static Props Props(IOnkyoClientFactory factory) =>
+    public static Props Props(IEiscpClientFactory factory) =>
         Akka.Actor.Props.Create(() => new ReceiverStateActor(factory));
 
-    public ReceiverStateActor(IOnkyoClientFactory factory)
+    public ReceiverStateActor(IEiscpClientFactory factory)
     {
         _factory = factory;
 
@@ -65,17 +65,10 @@ public sealed class ReceiverStateActor : ReceiveActor
                 msg.Handler(entry);
             _logSubscribers.Add(msg.Handler);
         });
-        Receive<IOnkyoEvent>(HandleEvent);
-        Receive<MessageLog>(msg =>
-        {
-            _logBuffer.Enqueue(msg);
-            while (_logBuffer.Count > 100)
-                _logBuffer.Dequeue();
-            foreach (var h in _logSubscribers) h(msg);
-        });
+        Receive<IEiscpEvent>(HandleEvent);
     }
 
-    private void HandleConnect(OnkyoEndpoint endpoint)
+    private void HandleConnect(EiscpEndpoint endpoint)
     {
         HandleDisconnect();
 
@@ -84,7 +77,6 @@ public sealed class ReceiverStateActor : ReceiveActor
 
         _eventLoopCts = new CancellationTokenSource();
         StartEventLoop(_connection, _eventLoopCts.Token);
-        StartLogLoop(_connection, _eventLoopCts.Token);
 
         SendInitialQueries();
         NotifySubscribers();
@@ -104,7 +96,7 @@ public sealed class ReceiverStateActor : ReceiveActor
         NotifySubscribers();
     }
 
-    private void HandleEvent(IOnkyoEvent evt)
+    private void HandleEvent(IEiscpEvent evt)
     {
         switch (evt)
         {
@@ -127,12 +119,13 @@ public sealed class ReceiverStateActor : ReceiveActor
         }
 
         NotifySubscribers();
+        EmitLog(MessageDirection.Received, evt.Code, evt.Parameter);
 
         foreach (var handler in _eventSubscribers)
             handler(evt.Code, evt.Parameter);
     }
 
-    private void StartEventLoop(IOnkyoConnection connection, CancellationToken ct)
+    private void StartEventLoop(IEiscpConnection connection, CancellationToken ct)
     {
         var self = Self;
         Task.Run(async () =>
@@ -146,20 +139,6 @@ public sealed class ReceiverStateActor : ReceiveActor
         }, ct);
     }
 
-    private void StartLogLoop(IOnkyoConnection connection, CancellationToken ct)
-    {
-        var self = Self;
-        Task.Run(async () =>
-        {
-            try
-            {
-                await foreach (var log in connection.Log.ReadAllAsync(ct))
-                    self.Tell(log);
-            }
-            catch (OperationCanceledException) { }
-        }, ct);
-    }
-
     private void SendInitialQueries()
     {
         Send("PWR", "QSTN");
@@ -168,8 +147,20 @@ public sealed class ReceiverStateActor : ReceiveActor
         Send("SLI", "QSTN");
     }
 
-    private void Send(string code, string parameter) =>
-        _connection?.Commands.TryWrite(new RawOnkyoCommand(code, parameter));
+    private void Send(string code, string parameter)
+    {
+        _connection?.Commands.TryWrite(new RawEiscpCommand(code, parameter));
+        EmitLog(MessageDirection.Sent, code, parameter);
+    }
+
+    private void EmitLog(MessageDirection direction, string code, string parameter)
+    {
+        var entry = new MessageLog(DateTime.Now, direction, code, parameter);
+        _logBuffer.Enqueue(entry);
+        while (_logBuffer.Count > 100)
+            _logBuffer.Dequeue();
+        foreach (var h in _logSubscribers) h(entry);
+    }
 
     private void NotifySubscribers()
     {

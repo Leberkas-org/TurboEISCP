@@ -9,7 +9,7 @@ public class EiscpFrameTests
     [Fact]
     public void Encode_ProducesValidFrame()
     {
-        var msg = new OnkyoMessage("MVL", "32");
+        var msg = new EiscpMessage("MVL", "32");
         var frame = EiscpFrame.Encode(msg, "\r\n");
         var bytes = frame.ToArray();
 
@@ -41,7 +41,7 @@ public class EiscpFrameTests
     [Fact]
     public void Encode_DataSizeMatchesBody()
     {
-        var msg = new OnkyoMessage("PWR", "01");
+        var msg = new EiscpMessage("PWR", "01");
         var frame = EiscpFrame.Encode(msg, "\r");
         var bytes = frame.ToArray();
 
@@ -53,7 +53,7 @@ public class EiscpFrameTests
     [Fact]
     public void Decode_ParsesValidFrame()
     {
-        var original = new OnkyoMessage("MVL", "32");
+        var original = new EiscpMessage("MVL", "32");
         var frame = EiscpFrame.Encode(original, "\r\n");
 
         var decoded = EiscpFrame.Decode(frame);
@@ -65,7 +65,7 @@ public class EiscpFrameTests
     [Fact]
     public void Decode_HandlesCarriageReturnTerminator()
     {
-        var original = new OnkyoMessage("PWR", "01");
+        var original = new EiscpMessage("PWR", "01");
         var frame = EiscpFrame.Encode(original, "\r");
 
         var decoded = EiscpFrame.Decode(frame);
@@ -77,7 +77,7 @@ public class EiscpFrameTests
     [Fact]
     public void Decode_HandlesSubTerminator()
     {
-        var original = new OnkyoMessage("AMT", "00");
+        var original = new EiscpMessage("AMT", "00");
         var frame = EiscpFrame.Encode(original, "\x1a");
 
         var decoded = EiscpFrame.Decode(frame);
@@ -89,7 +89,7 @@ public class EiscpFrameTests
     [Fact]
     public void Decode_HandlesCrLfTerminator()
     {
-        var original = new OnkyoMessage("SLI", "10");
+        var original = new EiscpMessage("SLI", "10");
         var frame = EiscpFrame.Encode(original, "\r\n");
 
         var decoded = EiscpFrame.Decode(frame);
@@ -101,7 +101,7 @@ public class EiscpFrameTests
     [Fact]
     public void Decode_HandlesQueryParameter()
     {
-        var original = new OnkyoMessage("MVL", "QSTN");
+        var original = new EiscpMessage("MVL", "QSTN");
         var frame = EiscpFrame.Encode(original, "\r\n");
 
         var decoded = EiscpFrame.Decode(frame);
@@ -113,21 +113,21 @@ public class EiscpFrameTests
     [Fact]
     public void DetectTerminator_DetectsCrLf()
     {
-        var frame = EiscpFrame.Encode(new OnkyoMessage("MVL", "32"), "\r\n");
+        var frame = EiscpFrame.Encode(new EiscpMessage("MVL", "32"), "\r\n");
         Assert.Equal("\r\n", EiscpFrame.DetectTerminator(frame));
     }
 
     [Fact]
     public void DetectTerminator_DetectsCr()
     {
-        var frame = EiscpFrame.Encode(new OnkyoMessage("MVL", "32"), "\r");
+        var frame = EiscpFrame.Encode(new EiscpMessage("MVL", "32"), "\r");
         Assert.Equal("\r", EiscpFrame.DetectTerminator(frame));
     }
 
     [Fact]
     public void DetectTerminator_DetectsSub()
     {
-        var frame = EiscpFrame.Encode(new OnkyoMessage("MVL", "32"), "\x1a");
+        var frame = EiscpFrame.Encode(new EiscpMessage("MVL", "32"), "\x1a");
         Assert.Equal("\x1a", EiscpFrame.DetectTerminator(frame));
     }
 
@@ -136,7 +136,7 @@ public class EiscpFrameTests
     {
         foreach (var terminator in new[] { "\r", "\r\n", "\x1a" })
         {
-            var original = new OnkyoMessage("LMD", "STEREO");
+            var original = new EiscpMessage("LMD", "STEREO");
             var frame = EiscpFrame.Encode(original, terminator);
             var decoded = EiscpFrame.Decode(frame);
 

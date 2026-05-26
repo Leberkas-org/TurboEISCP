@@ -1,6 +1,6 @@
 namespace TurboEISCP.Events;
 
-public interface IOnkyoEvent
+public interface IEiscpEvent
 {
     string Code { get; }
     string Parameter { get; }
